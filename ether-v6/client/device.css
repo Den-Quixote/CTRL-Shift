@@ -1,0 +1,6 @@
+
+.deviceNotice{color:#b2d1e4;font-size:13px;line-height:1.55;margin-top:10px}
+#saveWarning{position:fixed;top:0;left:0;right:0;z-index:40;padding:12px 15px;background:#492134;color:#ffffff;text-align:center}
+#phone.locked #saveWarning{display:none}
+#sheet .backupText{font-family:monospace;font-size:14px;max-height:180px;overflow-wrap:anywhere}
+#phone .gateMain .gateAction:disabled{opacity:.65}

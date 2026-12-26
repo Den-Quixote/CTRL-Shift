@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'app.ctrlshift.ether'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.ctrlshift.ether.dev'
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName '0.1-v6'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDirs = ['../dist']
+    buildTypes { release { minifyEnabled false } }
+}
+tasks.register('bundleEther', Exec) {
+    workingDir rootDir.parentFile
+    commandLine 'node', 'tools/build.cjs'
+    inputs.dir '../client'
+    inputs.file '../reference/CTRL-Shift_Ether_v6.html'
+    inputs.file '../tools/build.cjs'
+    outputs.file '../dist/index.html'
+}
+tasks.named('preBuild').configure { dependsOn 'bundleEther' }
