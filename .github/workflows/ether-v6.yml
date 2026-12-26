@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ddce61c84fc9b01305de27bd6911d14b6a436024
+          ref: d61fca787936172c78dc10619f1ef30aa312edd2
           path: contract
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ddce61c84fc9b01305de27bd6911d14b6a436024
+          ref: d61fca787936172c78dc10619f1ef30aa312edd2
           path: contract
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -52,7 +52,11 @@ jobs:
           node ether-v6/tools/build.cjs
           npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/browser" playwright@1.55.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node contract/ether-v6/test/visual.cjs "$PWD/ether-v6"
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          for pass in 1 2; do
+            echo "Browser pass $pass"
+            node contract/ether-v6/test/visual.cjs "$PWD/ether-v6"
+          done
 
   android:
     name: Ether Android debug
