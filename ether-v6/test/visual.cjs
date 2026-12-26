@@ -14,6 +14,9 @@ async function capture(browser,source,width,height) {
  page.setDefaultTimeout(6000);
  const act=k=>page.locator('[data-act="'+k+'"]:visible').first().click();
  const snap=async label=>{
+   // Consent has different content on device. Do not leave the pointer where
+   // one page's previous control happened to be during a viewport resize.
+   await page.mouse.move(0,0);
    await page.evaluate(async()=>{
      await document.fonts.ready;
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -29,10 +32,17 @@ async function capture(browser,source,width,height) {
    assert(!metrics.overflow,label+' horizontal overflow');
    if(metrics.typing)assert(metrics.voice,label+' voice reachability');
    if(width===390)assert.equal(metrics.radius,101);
-   images.set(label,await page.screenshot({animations:'disabled',caret:'hide'}));
+   // Independently require each capture to settle before cross-page comparison.
+   const shot=()=>page.screenshot({animations:'disabled',caret:'hide'});
+   const first=await shot();
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   const second=await shot();
+   assert(first.equals(second),'Unstable paint at '+width+' '+label);
+   images.set(label,second);
  };
  try {
    await page.goto(url.pathToFileURL(source).href);
+   await page.evaluate(()=>document.fonts.ready);
    assert.equal(await page.locator('#message').count(),0);
    if(source===reference)await act('unlock');
    else await page.evaluate(()=>{
@@ -60,7 +70,12 @@ async function capture(browser,source,width,height) {
  }finally{await page.close()}
 }
 (async()=>{
- const browser=await chromium.launch({args:['--disable-gpu']});
+ // Force complete software tiles. Incremental raster can leave different
+ // antialiasing on the rounded waveform button after a keyboard resize.
+ const browser=await chromium.launch({args:[
+   '--disable-gpu','--disable-partial-raster','--num-raster-threads=1',
+   '--run-all-compositor-stages-before-draw'
+ ]});
  try{
    for(const [w,h] of [[320,640],[390,844],[430,932]]){
      const approved=await capture(browser,reference,w,h);
