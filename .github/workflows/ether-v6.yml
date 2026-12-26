@@ -1,0 +1,84 @@
+name: Ether v6
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Ether contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ddce61c84fc9b01305de27bd6911d14b6a436024
+          path: contract
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify v6 and run trusted tests against the proposed merge
+        run: bash contract/ether-v6/test/verify.sh "$PWD/ether-v6"
+
+  visual:
+    name: Ether visual parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ddce61c84fc9b01305de27bd6911d14b6a436024
+          path: contract
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Compare the built client to the approved reference
+        run: |
+          set -euo pipefail
+          node ether-v6/tools/build.cjs
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/browser" playwright@1.55.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node contract/ether-v6/test/visual.cjs "$PWD/ether-v6"
+
+  android:
+    name: Ether Android debug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.12'
+          cache-disabled: true
+      - name: Assemble and check the packaged renderer
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
+          gradle --no-daemon -p ether-v6/android assembleDebug
+          apk=(ether-v6/android/build/outputs/apk/debug/*.apk)
+          test "${#apk[@]}" -eq 1
+          sha256sum "${apk[0]}" ether-v6/dist/index.html
+          unzip -p "${apk[0]}" assets/index.html | cmp - ether-v6/dist/index.html
